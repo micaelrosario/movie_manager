@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Filmes API</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <h1>Cadastro e Controle de Filmes</h1>
+
+    <!-- LISTAR FILMES -->
+    <form class="form-listar" action="/movie_manager/filmes" method="GET">
+        <h2>Listar Filmes</h2>
+        <input type="text" name="filtro" placeholder="Filtrar por título ou gênero">
+        <button type="submit">Listar</button>
+    </form>
+
+    <!-- CADASTRAR FILME -->
+    <form class="form-cadastrar" action="/movie_manager/filmes" method="POST">
+        <h2>Cadastrar Novo Filme</h2>
+
+        <div class="form-cadastro-grid">
+            <input name="titulo" placeholder="Título" type="text">
+            <input name="sinopse" placeholder="Sinopse" type="text">
+            <input name="genero" placeholder="Gênero" type="text">
+            <input name="ano" placeholder="Ano" type="number">
+        </div>
+
+        <button type="submit">Cadastrar Filme</button>
+    </form>
+
+    <!-- AÇÕES POR ID -->
+    <h2>Ações por ID</h2>
+
+    <div class="form-actions">
+
+        <!-- CONSULTAR -->
+        <form class="form-get-id">
+            <input type="number" name="id" placeholder="ID do Filme">
+            <button type="submit">Consultar (GET)</button>
+        </form>
+
+        <!-- ALTERAR -->
+        <form class="form-put-id">
+            <input type="number" name="id" placeholder="ID para ALTERAR">
+            <input type="text" name="titulo" placeholder="Novo Título">
+            <input type="text" name="sinopse" placeholder="Nova Sinopse">
+            <input type="text" name="genero" placeholder="Novo Gênero">
+            <input type="number" name="ano" placeholder="Novo Ano">
+            <button type="submit">Alterar (PUT)</button>
+        </form>
+
+        <!-- REMOVER -->
+        <form class="form-delete-id">
+            <input type="number" name="id" placeholder="ID para REMOVER">
+            <button type="submit">Remover (DELETE)</button>
+        </form>
+
+    </div>
+
+    <div id="resultado">
+        <h3>Resultado da Operação:</h3>
+        <p>Aguardando ação...</p>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <script>
+        // LISTAR e CADASTRAR usam o HTML normal
+        $('form.form-listar, form.form-cadastrar').on("submit", function (e) {
+            e.preventDefault();
+
+            let action = $(this).attr("action");
+            let method = $(this).attr("method");
+            let data = $(this).serialize();
+
+            $.ajax({
+                url: action,
+                type: method,
+                data: data,
+                success: resposta => {
+                    try {
+                        let dados = JSON.parse(resposta);
+
+                        if (!Array.isArray(dados)) {
+                            $('#resultado').html("<p>Nenhum resultado encontrado.</p>");
+                            return;
+                        }
+
+                        let tabela = `
+            <table border="1" cellpadding="6" style="border-collapse: collapse; width: 100%; text-align: left;">
+                <tr>
+                    <th>ID</th>
+                    <th>Título</th>
+                    <th>Sinopse</th>
+                    <th>Gênero</th>
+                    <th>Ano</th>
+                </tr>
+        `;
+
+                        dados.forEach(filme => {
+                            tabela += `
+                <tr>
+                    <td>${filme.id}</td>
+                    <td>${filme.titulo}</td>
+                    <td>${filme.sinopse}</td>
+                    <td>${filme.genero}</td>
+                    <td>${filme.ano}</td>
+                </tr>
+            `;
+                        });
+
+                        tabela += "</table>";
+
+                        $('#resultado').html(tabela);
+
+                    } catch (e) {
+                        $('#resultado').html("<p>Erro ao processar JSON.</p>");
+                    }
+                },
+
+                error: (xhr) => {
+                    $('#resultado').html("<p>Erro: " + xhr.responseText + "</p>");
+                }
+            });
+        });
+
+        // CONSULTAR FILME POR ID → GET /filmes/{id}
+        $('form.form-get-id').on("submit", function (e) {
+            e.preventDefault();
+
+            let id = $(this).find('input[name="id"]').val();
+            let url = "/movie_manager/filmes/" + id;
+
+            $.get(url, function (resposta) {
+                let filme = JSON.parse(resposta);
+
+                let tabela = `
+                <table border="1" cellpadding="6" style="border-collapse: collapse; width: 100%; text-align: left;">
+                    <tr><th>ID</th><td>${filme.id}</td></tr>
+                    <tr><th>Título</th><td>${filme.titulo}</td></tr>
+                    <tr><th>Sinopse</th><td>${filme.sinopse}</td></tr>
+                    <tr><th>Gênero</th><td>${filme.genero}</td></tr>
+                    <tr><th>Ano</th><td>${filme.ano}</td></tr>
+                </table>
+                `;
+
+                $('#resultado').html(tabela);
+
+            }).fail(function (xhr) {
+                $('#resultado').html("<p>Erro: " + xhr.responseText + "</p>");
+            });
+        });
+
+        // ALTERAR FILME → PUT /filmes/{id}
+        $('form.form-put-id').on("submit", function (e) {
+            e.preventDefault();
+
+            let id = $(this).find('input[name="id"]').val();
+            let url = "/movie_manager/filmes/" + id;
+            let data = $(this).serialize();
+
+            $.ajax({
+                url: url,
+                type: "PUT",
+                data: data,
+                success: resposta => $('#resultado').html('<pre>' + resposta + '</pre>'),
+                error: xhr => $('#resultado').html("<p>Erro: " + xhr.responseText + "</p>")
+            });
+        });
+
+        // REMOVER FILME → DELETE /filmes/{id}
+        $('form.form-delete-id').on("submit", function (e) {
+            e.preventDefault();
+
+            let id = $(this).find('input[name="id"]').val();
+            let url = "/movie_manager/filmes/" + id;
+
+            $.ajax({
+                url: url,
+                type: "DELETE",
+                success: resposta => $('#resultado').html('<pre>' + resposta + '</pre>'),
+                error: xhr => $('#resultado').html("<p>Erro: " + xhr.responseText + "</p>")
+            });
+        });
+
+    </script>
+
+</body>
+
+</html>
